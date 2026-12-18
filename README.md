@@ -1,23 +1,43 @@
-# N43 – agente AI locale
+# N43 – dagli appunti al manuale, sul tuo PC
 
 **Italiano** · [English](README.en.md)
 
-N43 è un agente per Windows che lavora con un modello linguistico sul tuo PC, servito da
-[llama.cpp](https://github.com/ggml-org/llama.cpp). Si usa dal browser: legge documenti e foto, crea
-e traduce manuali e, con ComfyUI, genera immagini, video e musica.
+N43 trasforma appunti disordinati in **manuali Word e PDF già impaginati**, e li traduce in
+oltre 25 lingue. Usa un modello linguistico che gira sul tuo PC Windows con
+[llama.cpp](https://github.com/ggml-org/llama.cpp): i documenti non vengono mandati a servizi online.
 
-## Cosa fa
-- **💬 Chat con strumenti**: legge PDF (anche scansionati), Word, Excel, testi e foto, crea file,
-  cerca sul web ed esegue codice Python dopo la tua conferma.
-- **📘 Crea manuale**: trasforma appunti disordinati in un manuale impaginato, con copertina, indice,
-  capitoli e glossario, in Word e PDF. In `esempi/` ci sono degli appunti per provare.
-- **🌍 Traduci**: traduce manuali, Word, PDF e testi in oltre 25 lingue. I Word mantengono la
-  formattazione.
-- **🎬 Studio creativo** (facoltativo, con ComfyUI): foto, modifica di foto, video anche parlati e
-  musica. Scrivi in italiano e N43 prepara il prompt adatto.
-- **🖐️ Modalità ibrida** (facoltativa): il modello locale ragiona e pianifica, Claude Code modifica i
-  file ed esegue i comandi.
-- **Stile delle risposte** regolabile (preciso, equilibrato, creativo) e memoria delle conversazioni.
+![A sinistra gli appunti di partenza, a destra il manuale creato da N43](immagini/prima_dopo.png)
+
+Questo esempio è vero e non ritoccato: da un foglio di appunti a un manuale di 12 pagine in circa 35 secondi,
+con Gemma 4 26B e due schede video (16 + 8 GB). Puoi confrontare i file:
+[gli appunti](esempi/appunti_compressore.txt), [il PDF](esempi/manuale_compressore.pdf) e
+[il Word](esempi/manuale_compressore.docx). L'azienda e il prodotto sono inventati.
+
+## 📘 Manuali
+![La scheda Crea manuale](immagini/crea_manuale.png)
+
+1. Carica un file `.txt`, `.docx`, `.md` o `.pdf`.
+2. Scrivi, se vuoi, titolo, azienda, autore e versione, e scegli il colore.
+3. Premi **Crea il manuale**.
+
+Ottieni copertina, registro delle revisioni, indice, legenda dei simboli, capitoli numerati con tabelle e
+avvisi di sicurezza, e glossario. Il Word resta modificabile. N43 salva anche un file `.md`: lo correggi con
+il Blocco note, lo ricarichi e rigenera Word e PDF senza riscrivere il testo.
+
+**Rileggi sempre il risultato**, soprattutto dati tecnici e avvisi di sicurezza: un modello linguistico può
+omettere o cambiare qualcosa.
+
+## 🌍 Traduzioni
+Traduce manuali, Word, PDF e testi. I manuali creati da N43 vengono tradotti per intero, compresi indice,
+legenda e avvisi, e reimpaginati. I Word mantengono la formattazione.
+
+## Cos'altro fa
+- **💬 Chat con strumenti**: legge PDF (anche scansionati), Word, Excel, testi e foto, crea file, cerca sul
+  web ed esegue codice Python dopo la tua conferma.
+- **🎬 Studio creativo** (facoltativo, con ComfyUI): foto, modifica di foto, video anche parlati e musica.
+- **🖐️ Modalità ibrida** (facoltativa): il modello locale ragiona e pianifica, Claude Code modifica i file ed
+  esegue i comandi. In questo caso i dati usati passano da Anthropic.
+- **Stile delle risposte** regolabile e memoria delle conversazioni.
 
 ## ⚠️ Sicurezza: leggi prima di usarlo
 N43 agisce sul tuo PC con i tuoi permessi.

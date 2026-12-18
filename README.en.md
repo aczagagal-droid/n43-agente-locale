@@ -1,25 +1,47 @@
-# N43 – local AI agent
+# N43 – from notes to manual, on your own PC
 
 [Italiano](README.md) · **English**
 
-N43 is a Windows agent that works with a language model on your own PC, served by
-[llama.cpp](https://github.com/ggml-org/llama.cpp). You use it from the browser: it reads documents and
-photos, creates and translates manuals and, with ComfyUI, generates images, video and music.
+N43 turns messy notes into **formatted Word and PDF manuals**, and translates them into more than 25
+languages. It uses a language model running on your Windows PC with
+[llama.cpp](https://github.com/ggml-org/llama.cpp): your documents are not sent to online services.
 
-**Note:** the interface, the comments in the code and the agent's answers are in Italian.
+![On the left the original notes, on the right the manual created by N43](immagini/before_after.png)
 
-## Features
-- **💬 Chat with tools**: reads PDF (scans included), Word, Excel, text and photos, creates files,
-  searches the web and runs Python code after you confirm.
-- **📘 Crea manuale** (Create manual): turns messy notes into a formatted manual with cover, table of
-  contents, chapters and glossary, in Word and PDF. Sample notes are in `esempi/`.
-- **🌍 Traduci** (Translate): translates manuals, Word, PDF and text files into more than 25 languages.
-  Word files keep their formatting.
-- **🎬 Studio creativo** (Creative studio, optional, needs ComfyUI): photos, photo editing, video with
-  or without speech, and music. You write in Italian and N43 prepares the right prompt.
-- **🖐️ Hybrid mode** (optional): the local model thinks and plans, Claude Code edits files and runs
-  commands.
-- Adjustable **answer style** (precise, balanced, creative) and conversation memory.
+This example is real and unedited: from one page of notes to a 12-page manual in about 35 seconds, with
+Gemma 4 26B and two graphics cards (16 + 8 GB). You can compare the files (in Italian):
+[the notes](esempi/appunti_compressore.txt), [the PDF](esempi/manuale_compressore.pdf) and
+[the Word file](esempi/manuale_compressore.docx). The company and the product are made up.
+
+**Note:** the interface, the comments in the code and the agent's answers are in Italian. Manuals are written
+in Italian too, and can then be translated.
+
+## 📘 Manuals
+![The Crea manuale tab](immagini/crea_manuale.png)
+
+1. In the **Crea manuale** (Create manual) tab, load a `.txt`, `.docx`, `.md` or `.pdf` file.
+2. If you like, enter title, company, author and version, and choose the colour.
+3. Press **Crea il manuale**.
+
+You get a cover, revision history, table of contents, symbol legend, numbered chapters with tables and safety
+warnings, and a glossary. The Word file stays editable. N43 also saves an `.md` file: edit it in Notepad, load
+it again and Word and PDF are rebuilt without rewriting the text.
+
+**Always proofread the result**, especially technical data and safety warnings: a language model can leave out
+or change something.
+
+## 🌍 Translation
+The **Traduci** (Translate) tab handles manuals, Word, PDF and text files. Manuals created by N43 are fully
+translated, including contents, legend and warnings, and laid out again. Word files keep their formatting.
+
+## What else it does
+- **💬 Chat with tools**: reads PDF (scans included), Word, Excel, text and photos, creates files, searches the
+  web and runs Python code after you confirm.
+- **🎬 Studio creativo** (Creative studio, optional, needs ComfyUI): photos, photo editing, video with or
+  without speech, and music.
+- **🖐️ Hybrid mode** (optional): the local model thinks and plans, Claude Code edits files and runs commands.
+  In this case the data involved goes through Anthropic.
+- Adjustable **answer style** and conversation memory.
 
 ## ⚠️ Security: read before using
 N43 acts on your PC with your permissions.
