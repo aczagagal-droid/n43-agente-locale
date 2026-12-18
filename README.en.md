@@ -23,11 +23,11 @@ photos, creates and translates manuals and, with ComfyUI, generates images, vide
 
 ## ⚠️ Security: read before using
 N43 acts on your PC with your permissions.
-- **It asks for confirmation** before running code, overwriting files, writing outside the `lavoro`
-  folder, changing its own code or handing a task to Claude. Always read what you are approving:
+- **It asks for confirmation** before running code, overwriting files, reading or writing outside the
+  `lavoro` folder (for reading, once per file in each conversation), changing its own code or handing a task to Claude. Always read what you are approving:
   approved code is not sandboxed and can do anything you can do.
-- **It does not ask** before reading files in any folder, creating new files inside `lavoro`, searching
-  the web or opening web pages.
+- **It does not ask** before reading files inside `lavoro` (attachments included) and creating new ones
+  there, searching the web or opening web pages. In hybrid mode it also reads the project folder freely.
 - A web page or document may contain text written to trick the model. Do not let it read sensitive data
   in the same conversation in which it opens pages you do not know.
 - In hybrid mode, once you confirm, Claude Code can edit files and run commands in the project folder

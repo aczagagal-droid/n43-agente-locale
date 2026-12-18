@@ -126,6 +126,29 @@ def dentro_lavoro(p: str) -> bool:
     return q == base or q.startswith(base + os.sep)
 
 
+# Parametri degli strumenti che fanno LEGGERE un file o una cartella: fuori dalla cartella di lavoro
+# serve la conferma dell'utente, perche' una pagina web o un documento potrebbero ingannare il modello.
+PERCORSI_LETTI = {
+    "read_file": ("path",), "list_dir": ("path",), "crea_manuale": ("path",), "traduci": ("path",),
+    "genera_video": ("foto_partenza",), "modifica_foto": ("foto", "riferimento1", "riferimento2"),
+}
+
+
+def lettura_libera(p: str) -> bool:
+    """True se il percorso si puo' leggere senza chiedere: cartella di lavoro e, in modalita' ibrida, progetto."""
+    for base in (CARTELLA_LAVORO, CARTELLA_MANI if MANI_CLAUDE else ""):
+        if not base:
+            continue
+        # prima il percorso scritto (non tocca dischi di rete), poi quello reale (collegamenti che portano fuori)
+        for risolvi in (os.path.abspath, os.path.realpath):
+            b, q = os.path.normcase(risolvi(base)), os.path.normcase(risolvi(p))
+            if q != b and not q.startswith(b.rstrip(os.sep) + os.sep):
+                break
+        else:
+            return True
+    return False
+
+
 def taglia(testo, limite: int = MAX_CARATTERI_STRUMENTO) -> str:
     testo = str(testo)
     if len(testo) <= limite:
@@ -827,6 +850,7 @@ class Agente:
         self.avanzamento_fn = None     # funzione(id_strumento, testo) per gli aggiornamenti in diretta
         self.id_strumento = None
         self.sessioni_claude = {}      # cartella -> sessione di Claude Code, per continuare gli incarichi
+        self.letture_ok = set()        # percorsi fuori dalla cartella di lavoro gia' approvati in questa chat
         self.stile = STILE_PREDEFINITO   # uno di STILI
         self.temperatura = STILI["Preciso"]
         self.immagini_turno = {}
@@ -851,6 +875,7 @@ class Agente:
     def azzera(self):
         self.storia = []
         self.sessioni_claude = {}
+        self.letture_ok = set()
 
     # ---------------------------------------------------- conversazione
     def rispondi(self, contenuto):
@@ -973,12 +998,35 @@ class Agente:
         funzione = STRUMENTI.get(nome)
         if not funzione:
             return f"ERRORE: strumento sconosciuto '{nome}'. Disponibili: {', '.join(STRUMENTI)}"
+        if not self._lettura_permessa(nome, argomenti):
+            return ("ANNULLATO dall'utente: hai chiesto il permesso e l'utente ha risposto NO, quindi non e' stato "
+                    "letto nulla. Non usare altri strumenti. Rispondi solo, in una frase, che senza il suo "
+                    "permesso non puoi leggerlo.")
         try:
             return taglia(funzione(**argomenti))
         except TypeError as e:
             return f"ERRORE: parametri sbagliati per {nome}: {e}"
         except Exception as e:
             return f"ERRORE in {nome}: {e}"
+
+    def _lettura_permessa(self, nome, argomenti) -> bool:
+        """Chiede conferma per ogni percorso fuori dalla cartella di lavoro (una volta sola per conversazione)."""
+        if not isinstance(argomenti, dict):
+            return True   # parametri sbagliati: l'errore lo da' la chiamata dello strumento
+        for parametro in PERCORSI_LETTI.get(nome, ()):
+            valore = str(argomenti.get(parametro) or "").strip()
+            if not valore:
+                continue
+            p = percorso(valore)
+            chiave = os.path.normcase(p)
+            if chiave in self.letture_ok or lettura_libera(p):
+                continue
+            domanda = ("Vedere l'elenco di questa cartella, FUORI dalla cartella di lavoro?" if nome == "list_dir"
+                       else "Leggere questo file, FUORI dalla cartella di lavoro?")
+            if not conferma(domanda, p):
+                return False
+            self.letture_ok.add(chiave)
+        return True
 
     def _accorcia_storia(self):
         # Le foto pesano molto nel contesto: le tengo solo negli ultimi messaggi dell'utente

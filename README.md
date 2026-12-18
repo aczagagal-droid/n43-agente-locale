@@ -21,11 +21,12 @@ e traduce manuali e, con ComfyUI, genera immagini, video e musica.
 
 ## ⚠️ Sicurezza: leggi prima di usarlo
 N43 agisce sul tuo PC con i tuoi permessi.
-- **Chiede conferma** per eseguire codice, sovrascrivere file, scrivere fuori dalla cartella `lavoro`,
-  modificare il proprio codice e passare un incarico a Claude. Leggi sempre cosa stai approvando: il
+- **Chiede conferma** per eseguire codice, sovrascrivere file, leggere o scrivere fuori dalla cartella
+  `lavoro` (in lettura una volta per file in ogni conversazione), modificare il proprio codice e passare un incarico a Claude. Leggi sempre cosa stai approvando: il
   codice approvato non è isolato e può fare tutto quello che puoi fare tu.
-- **Non chiede conferma** per leggere file in qualsiasi cartella, creare file nuovi dentro `lavoro`,
-  cercare sul web e aprire pagine web.
+- **Non chiede conferma** per leggere file dentro `lavoro` (allegati compresi) e creare lì file nuovi,
+  cercare sul web e aprire pagine web. Nella modalità ibrida legge liberamente anche la cartella del
+  progetto.
 - Una pagina web o un documento possono contenere testo scritto per ingannare il modello. Non fargli
   leggere dati riservati nella stessa conversazione in cui apre pagine che non conosci.
 - Nella modalità ibrida, dopo la tua conferma Claude Code può modificare file ed eseguire comandi nella
