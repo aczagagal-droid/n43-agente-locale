@@ -1,0 +1,12 @@
+openai
+chromadb
+requests
+beautifulsoup4
+ddgs
+python-docx
+pypdf
+pymupdf
+openpyxl
+pillow
+gradio>=6
+reportlab

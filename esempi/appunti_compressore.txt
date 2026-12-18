@@ -1,0 +1,23 @@
+compressore AIRMAX 50 litri - appunti per il manuale
+
+il compressore airmax 50 e un compressore a pistone lubrificato a olio, serbatoio da 50 litri, motore da 2 HP (1,5 kW), alimentazione 230V 50Hz monofase. pressione massima 10 bar. aria aspirata 250 l/min, aria resa circa 180 l/min. peso 42 kg. rumorosita 97 dB(A) quindi usare cuffie.
+
+prima di usarlo bisogna togliere il tappo rosso di trasporto dall'olio e mettere il tappo con l'asta (sfiato) che sta nella busta. se non lo fai il carter va in pressione e si rompono le guarnizioni. controllare che l olio sia tra min e max sull'oblò. olio SAE 40 per compressori, quantita 0,25 litri.
+
+non usare prolunghe lunghe piu di 5 metri, sezione minima 2,5 mm2, altrimenti il motore non parte bene e scatta il termico. meglio allungare il tubo dell aria invece del cavo.
+
+accensione: mettere il compressore in piano su superficie stabile a almeno 50 cm dal muro. collegare la spina. tirare su il pulsante on/off del pressostato. il compressore riempie il serbatoio e si ferma da solo a 10 bar, riparte a 8 bar. regolare la pressione di uscita col riduttore girando la manopola, guardare il manometro piccolo. collegare l utensile all attacco rapido.
+
+spegnimento: spingere giu il pulsante del pressostato, staccare la spina. scaricare l'aria e la condensa dal rubinetto sotto il serbatoio ogni giorno dopo l uso perche la condensa arruginisce il serbatoio da dentro.
+
+ATTENZIONE non toccare la testata e il tubo di mandata, scottano molto anche dopo lo spegnimento. non spruzzare aria verso persone o animali. non usare per respirare (aria non respirabile). non modificare la valvola di sicurezza tarata a 11 bar.
+
+manutenzione: ogni 50 ore pulire il filtro aria (soffiare con aria). ogni 100 ore controllare olio. cambio olio prima volta dopo 100 ore poi ogni 300 ore. controllare valvola di sicurezza tirando l anello ogni mese. serbatoio: se si vedono ruggine o deformazioni non usare piu e farlo controllare.
+
+problemi:
+il motore non parte -> controllare spina e fusibile, prolunga troppo lunga, termico scattato (aspettare 15 minuti e riprovare), pressione nel serbatoio troppo alta.
+il compressore non arriva in pressione -> perdite dai raccordi (provare con acqua e sapone), filtro sporco, guarnizioni testata o valvole rotte (centro assistenza).
+esce olio dal filtro -> troppo olio oppure tappo di trasporto ancora montato.
+scatta la valvola di sicurezza -> pressostato guasto, staccare subito e portare in assistenza.
+
+garanzia 2 anni, centro assistenza: rivolgersi al rivenditore. smaltimento a fine vita come rifiuto elettrico RAEE, l olio esausto va portato al centro di raccolta.

@@ -1,0 +1,14 @@
+# Dati dell'utente
+lavoro/
+memoria/
+preferenze_manuale.json
+
+# Ambienti e file generati
+venv/
+__pycache__/
+*.pyc
+*.log
+
+# Copie e proposte dell'agente
+backup/
+proposta_*.py

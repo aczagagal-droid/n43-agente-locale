@@ -1,0 +1,89 @@
+# N43 – local AI agent
+
+[Italiano](README.md) · **English**
+
+N43 is a Windows agent that works with a language model on your own PC, served by
+[llama.cpp](https://github.com/ggml-org/llama.cpp). You use it from the browser: it reads documents and
+photos, creates and translates manuals and, with ComfyUI, generates images, video and music.
+
+**Note:** the interface, the comments in the code and the agent's answers are in Italian.
+
+## Features
+- **💬 Chat with tools**: reads PDF (scans included), Word, Excel, text and photos, creates files,
+  searches the web and runs Python code after you confirm.
+- **📘 Crea manuale** (Create manual): turns messy notes into a formatted manual with cover, table of
+  contents, chapters and glossary, in Word and PDF. Sample notes are in `esempi/`.
+- **🌍 Traduci** (Translate): translates manuals, Word, PDF and text files into more than 25 languages.
+  Word files keep their formatting.
+- **🎬 Studio creativo** (Creative studio, optional, needs ComfyUI): photos, photo editing, video with
+  or without speech, and music. You write in Italian and N43 prepares the right prompt.
+- **🖐️ Hybrid mode** (optional): the local model thinks and plans, Claude Code edits files and runs
+  commands.
+- Adjustable **answer style** (precise, balanced, creative) and conversation memory.
+
+## ⚠️ Security: read before using
+N43 acts on your PC with your permissions.
+- **It asks for confirmation** before running code, overwriting files, writing outside the `lavoro`
+  folder, changing its own code or handing a task to Claude. Always read what you are approving:
+  approved code is not sandboxed and can do anything you can do.
+- **It does not ask** before reading files in any folder, creating new files inside `lavoro`, searching
+  the web or opening web pages.
+- A web page or document may contain text written to trick the model. Do not let it read sensitive data
+  in the same conversation in which it opens pages you do not know.
+- In hybrid mode, once you confirm, Claude Code can edit files and run commands in the project folder
+  **without further confirmation**. Instructions and the files it reads are sent to Anthropic.
+- Conversations and memory stay on your PC, unencrypted, in the `memoria` folder.
+- The interface is reachable only from your own PC.
+
+## Requirements
+- Windows 10 or 11.
+- Python 3.10 or newer (tested with 3.10).
+- llama.cpp's `llama-server` with a model that supports tool calling, such as Gemma 4 or Qwen3. Reading
+  photos and scans also needs the model's `mmproj` file.
+- A context of 32768 tokens is recommended.
+
+## Installation
+1. Download the project (**Code → Download ZIP**) and unzip it.
+2. Run `installa.bat`: it creates the `venv` folder and installs the dependencies. If you have several
+   Python versions you can choose one: `installa.bat "C:\Program Files\Python310\python.exe"`.
+
+## Usage
+1. Start `llama-server` on port 8080. `avvia_llama.bat` is an example: open it in Notepad and set your
+   own paths.
+2. Start `avvia_N43.bat`: http://127.0.0.1:7860 opens.
+
+`avvia_N43_console.bat` opens the command-line version. Created files go to `lavoro/`.
+
+You can also start it from [Launcher AI locale](https://github.com/aczagagal-droid/launcher-ai-locale):
+set the N43 folder in the advanced settings.
+
+## Creative studio with ComfyUI
+ComfyUI must be running on http://127.0.0.1:8188. N43 looks for models with **these exact names**; if
+yours differ, change them at the top of `comfy.py`.
+
+| Feature | Files |
+|---|---|
+| Photos (Z-Image Turbo) | `z_image_turbo_bf16`, `qwen_3_4b`, `ae` |
+| Photo editing (Qwen-Image-Edit 2511) | `qwen_image_edit_2511_int8_convrot`, `qwen_2.5_vl_7b_fp8_scaled`, `qwen_image_vae`, `Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16` |
+| Video (MiniMax H3) | `minimax_h3_fl2va_pruned_int8_convrot`, `qwen3vl_32b_minimax_h3_nvfp4_awq`, `minimax_h3_video_vae_fp16`, `minimax_h3_audio_vae_fp32`, `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16` |
+| Music (MiniMax Music 3) | `minimax_music3_dit_fp16`, `minimax_music3_text_encoder_pruned_int8_convrot`, `minimax_music3_dav` |
+
+All of them are `.safetensors` files. They need a lot of video memory and disk space. Mixing ambient
+sounds into videos with speech also needs `ffmpeg` in PATH.
+
+Do not use other people's photos or voices without their consent.
+
+## Settings (environment variables)
+| Variable | Purpose | Default |
+|---|---|---|
+| `N43_LLAMA_URL` | llama-server address | `http://127.0.0.1:8080/v1` |
+| `N43_PORTA` | interface port | `7860` |
+| `N43_LAVORO` | working folder | `lavoro` |
+| `N43_COMFY_URL` | ComfyUI address | `http://127.0.0.1:8188` |
+| `N43_COMFY_OUTPUT` | ComfyUI output folder: if set, N43 deletes its own copies there once it has saved the files | empty |
+| `N43_MANI` | `claude` turns on hybrid mode (Claude Code must be installed) | empty |
+| `N43_PROGETTO` | folder Claude works in | working folder |
+
+## License
+N43's code is MIT, see [LICENSE](LICENSE). Libraries and models have their own licenses: in particular
+PyMuPDF is AGPL (or commercial), which matters if you want to redistribute N43 in a closed product.
