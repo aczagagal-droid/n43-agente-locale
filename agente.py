@@ -26,6 +26,8 @@ from openai import OpenAI
 # CONFIGURAZIONE
 # =========================================================
 
+NOME = "Architect"     # nome dell'agente: cambialo qui
+
 LLAMA_URL = os.environ.get("N43_LLAMA_URL", "http://127.0.0.1:8080/v1")
 
 CARTELLA_PROGETTO = os.path.dirname(os.path.abspath(__file__))
@@ -51,6 +53,8 @@ STILI = {
     "Creativo": 0.8,      # testi pubblicitari, idee, storie
 }
 STILE_PREDEFINITO = "Automatico"
+STILE_MANUALE = "Manuale"         # temperatura scelta con lo slider: lo stile e' direttamente un numero
+TEMPERATURA_MAX = 1.2             # oltre il modello locale comincia a perdere il filo
 PAROLE_CREATIVE = ("storia", "racconto", "poesia", "slogan", "pubblicit", "inventa", "idee", "brainstorm",
                    "fantasia", "creativ", "nome per", "nomi per", "post per", "frase ad effetto", "battuta",
                    "canzone", "jingle", "testo per", "ritornello")
@@ -59,7 +63,9 @@ PAROLE_DISCORSIVE = ("spiega", "spiegami", "cos'e", "cosa e'", "che cos", "perch
 
 
 def temperatura_per(richiesta: str, stile: str = STILE_PREDEFINITO) -> float:
-    """Temperatura da usare per questa richiesta secondo lo stile scelto."""
+    """Temperatura da usare per questa richiesta secondo lo stile scelto (nome di STILI o numero)."""
+    if isinstance(stile, (int, float)):
+        return max(0.0, min(TEMPERATURA_MAX, float(stile)))
     fissa = STILI.get(stile)
     if fissa is not None:
         return fissa
@@ -435,6 +441,16 @@ def avanza(testo: str):
             pass
 
 
+def progresso(stato):
+    """Avanzamento di una generazione ComfyUI (per la barra dell'interfaccia)."""
+    ag = getattr(_locale, "agente", None)
+    if ag is not None and ag.progresso_fn:
+        try:
+            ag.progresso_fn(stato)
+        except Exception:
+            pass
+
+
 def _riassunto_azione(nome: str, dati: dict) -> str:
     if nome in ("Bash", "PowerShell"):
         return f"💻 {str(dati.get('command', ''))[:160]}"
@@ -566,7 +582,8 @@ def _genera_media(tipo: str, segno: str, chiave: str, funzione, coda: str = "") 
         return (f"GIA' FATTO: questo {tipo} e' gia' stato generato e mostrato all'utente. "
                 "Non chiamare di nuovo lo strumento: rispondi all'utente.\n" + fatte[chiave])
     try:
-        percorsi = funzione(fermato=lambda: ag is not None and ag.stop.is_set(), avanza=avanza)
+        percorsi = funzione(fermato=lambda: ag is not None and ag.stop.is_set(), avanza=avanza,
+                            progresso=progresso)
     except Exception as e:
         return f"ERRORE: {e}"
     fatte[chiave] = "\n".join("File: " + p for p in percorsi)
@@ -658,7 +675,9 @@ DEFINIZIONI_STRUMENTI = [
               "2) 'Scene overview:' 2-3 frasi su chi c'e', dove, cosa succede e l'atmosfera.\n"
               "3) 'Storyboard:' una riga per inquadratura con i tempi che coprono tutta la durata, es. "
               "'[0s-2s] Shot 1: medium shot: ...' '[2s-4s] Shot 2: close-up: ...'. Per 5 s bastano 2-3 shot; "
-              "se parte da una foto usa 1 solo shot continuo coerente con la foto.\n"
+              "se parte da una foto usa 1 solo shot continuo: la foto e' il primo fotogramma, quindi parti da cio' che "
+              "si vede davvero (se una scatola e' chiusa, si apre durante il video) e scrivi 2-4 tempi con movimenti "
+              "concreti: chi o cosa si muove, con quale mano, in che direzione, come finisce.\n"
               "4) 'Camera:' movimenti (slow push-in, handheld, static...) e tipo di stacchi.\n"
               "5) Se qualcuno deve PARLARE (o l'utente indica cosa dire): sezione 'Dialogue (spoken in Italian, "
               "<voce ADATTA al personaggio richiesto: female se e' una donna, male se e' un uomo, eta' e tono>, "
@@ -673,7 +692,8 @@ DEFINIZIONI_STRUMENTI = [
               "clangori, passi o musica: il modello li trasforma in parole inventate).\n"
               "7) Riga finale: 'No text, subtitles, logos or watermarks of any kind, no animation or cartoon "
               "rendering, no overly-CG look, keep the live-action texture.' (togli la parte cartoon se l'utente "
-              "vuole un'animazione).",
+              "vuole un'animazione; se la foto di partenza ha scritte o loghi scrivi 'No added text' e che quelli "
+              "presenti restano uguali).",
        secondi="Durata da 2 a 10 secondi (predefinita 5)",
        formato="orizzontale, verticale oppure quadrato (predefinito orizzontale)",
        foto_partenza="Percorso di una foto da animare (facoltativo)",
@@ -794,7 +814,7 @@ class Memoria:
 # =========================================================
 
 def prompt_sistema():
-    return f"""Sei Architect, un assistente che lavora sul PC Windows dell'utente e risponde in italiano.
+    return f"""Sei {NOME}, un assistente che lavora sul PC Windows dell'utente e risponde in italiano.
 Hai degli strumenti: usali quando servono, anche piu' volte di seguito, poi dai la risposta finale.
 - Cartella di lavoro predefinita: {CARTELLA_LAVORO}
   I percorsi relativi partono da li'. Gli allegati dell'utente vengono salvati in {CARTELLA_ALLEGATI}.
@@ -847,6 +867,7 @@ class Agente:
         self.storia = []
         self.conferma_fn = conferma_fn
         self.stop = threading.Event()
+        self.progresso_fn = None       # funzione(stato) per la barra di foto, video e musica
         self.avanzamento_fn = None     # funzione(id_strumento, testo) per gli aggiornamenti in diretta
         self.id_strumento = None
         self.sessioni_claude = {}      # cartella -> sessione di Claude Code, per continuare gli incarichi
@@ -936,7 +957,7 @@ class Agente:
                 if not testo and motivo == "length":
                     testo = "(Risposta interrotta: il modello ha esaurito i token mentre ragionava. Riprova o semplifica la domanda.)"
                 self.storia.append({"role": "assistant", "content": testo})
-                self.memoria.ricorda(f"Utente: {richiesta[:1500]}\nArchitect: {testo[:2000]}")
+                self.memoria.ricorda(f"Utente: {richiesta[:1500]}\n{NOME}: {testo[:2000]}")
                 self._accorcia_storia()
                 yield ("fine", testo)
                 return

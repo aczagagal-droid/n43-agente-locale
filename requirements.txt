@@ -10,3 +10,5 @@ openpyxl
 pillow
 gradio>=6
 reportlab
+websocket-client
+psutil

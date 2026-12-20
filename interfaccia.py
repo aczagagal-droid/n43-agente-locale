@@ -17,7 +17,9 @@ import threading
 import gradio as gr
 
 import agente as A
+import avanzamento as AV
 import manuale as M
+import strumenti as STR
 import studio as S
 import traduzione as T
 
@@ -59,6 +61,8 @@ class Sessione:
         self.in_attesa_conferma = False
         self.agente = A.Agente(conferma_fn=self._conferma, memoria=MEMORIA)
         self.agente.avanzamento_fn = lambda id_, testo: self.coda.put(("avanzamento", id_, testo))
+        self.percorso = None           # barra della foto o del video in corso
+        self.agente.progresso_fn = self._progresso
         self.chat = []
         self._azzera_tracce()
 
@@ -78,6 +82,19 @@ class Sessione:
                 break
         self.in_attesa_conferma = False
         return self.risposta_conferma
+
+    def _progresso(self, stato):
+        if stato is None:
+            self.percorso = AV.Percorso()
+        if self.percorso is not None:
+            self.percorso.progresso(stato)
+        if stato is not None and not stato:    # finita
+            self.percorso = None
+        self.coda.put(("progresso",))
+
+    def html_barra(self):
+        p = self.percorso
+        return gr.update(value=AV.barra(p.vista()), visible=True) if p else gr.update(value="", visible=False)
 
     def occupata(self):
         return self.thread is not None and self.thread.is_alive()
@@ -193,7 +210,7 @@ def stato_server():
 
 
 def _uscite(s, attesa=False, dettaglio_conferma=""):
-    """Valori per: chat, casella, pannello conferma, testo conferma, pulsante ferma."""
+    """Valori per: chat, casella, pannello conferma, testo conferma, pulsante ferma, barra."""
     occupata = s.occupata()
     return (
         list(s.chat),
@@ -201,6 +218,7 @@ def _uscite(s, attesa=False, dettaglio_conferma=""):
         gr.update(visible=attesa),
         gr.update(value=dettaglio_conferma) if attesa else gr.update(),
         gr.update(interactive=occupata),
+        s.html_barra() if occupata else gr.update(value="", visible=False),
     )
 
 
@@ -218,6 +236,9 @@ def consuma(s: Sessione):
         if ev[0] == "_fine_thread":
             yield _uscite(s)
             return
+        if ev[0] == "progresso":       # si aggiorna solo la barra, la chat resta com'e'
+            yield (gr.skip(),) * 5 + (s.html_barra(),)
+            continue
         s.applica(ev)
         if ev[0] == "conferma":
             _, domanda, dettaglio = ev
@@ -256,7 +277,7 @@ def invia(messaggio, request: gr.Request):
         s.chat.append({"role": "assistant", "content": "",
                        "metadata": {"title": "📎 Preparo gli allegati...", "status": "pending"}})
         yield (list(s.chat), gr.update(value=None, interactive=False), gr.update(visible=False),
-               gr.update(), gr.update(interactive=True))
+               gr.update(), gr.update(interactive=True), gr.skip())
     contenuto, note = A.prepara_messaggio(testo, files)
     if files:
         s.chat[-1] = {"role": "assistant", "content": "\n".join(f"- {n}" for n in note),
@@ -264,7 +285,7 @@ def invia(messaggio, request: gr.Request):
 
     s.avvia(contenuto)
     yield (list(s.chat), gr.update(value=None, interactive=False), gr.update(visible=False),
-           gr.update(), gr.update(interactive=True))
+           gr.update(), gr.update(interactive=True), gr.skip())
     yield from consuma(s)
 
 
@@ -310,8 +331,17 @@ def nuova_conversazione(request: gr.Request):
     return _uscite(s)
 
 
-def cambia_stile(scelta, request: gr.Request):
-    sessione(request).agente.stile = scelta
+def cambia_stile(scelta, valore, request: gr.Request):
+    """Scelto uno stile pronto: lo slider si sposta sul suo valore (Automatico e Manuale lo lasciano dov'e')."""
+    sessione(request).agente.stile = float(valore) if scelta == A.STILE_MANUALE else scelta
+    fissa = A.STILI.get(scelta)
+    return gr.update() if fissa is None else fissa
+
+
+def cambia_temperatura(valore, request: gr.Request):
+    """Mosso lo slider: vale il suo numero e lo stile passa a Manuale."""
+    sessione(request).agente.stile = float(valore)
+    return A.STILE_MANUALE
 
 
 def apri_cartella():
@@ -483,7 +513,7 @@ def studio_controlla_battuta(battuta, secondi, modo):
     return f"✅ La frase sta comodamente in {int(float(secondi))} secondi."
 
 
-def _uscite_studio(log, file=(), prompt="", in_corso=False, modo=""):
+def _uscite_studio(log, file=(), prompt="", in_corso=False, modo="", barra=""):
     immagini = [f for f in file if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
     video = next((f for f in file if f.lower().endswith((".mp4", ".webm", ".mov"))), None)
     audio = next((f for f in file if f.lower().endswith((".mp3", ".wav", ".flac"))), None)
@@ -493,7 +523,8 @@ def _uscite_studio(log, file=(), prompt="", in_corso=False, modo=""):
             gr.update(value=audio, visible=bool(audio) or modo == S.MUSICA),
             prompt,
             gr.update(interactive=not in_corso),
-            gr.update(interactive=in_corso))
+            gr.update(interactive=in_corso),
+            gr.update(value=barra, visible=bool(barra)))
 
 
 def studio_genera(modo, descrizione, battuta, lingua, secondi, formato, foto, riferimento, qualita, varianti,
@@ -532,16 +563,16 @@ def studio_genera(modo, descrizione, battuta, lingua, secondi, formato, foto, ri
         prompt_fisso=prompt_fisso, uso_foto=uso_foto, suoni=suoni or ""))
     inizio = time.time()
     while not lavoro.fine.wait(1.0):
-        trascorsi = int(time.time() - inizio)
-        log = "\n\n".join(lavoro.passi) + f"\n\n⏳ *in corso da {trascorsi // 60} min {trascorsi % 60} s...*"
-        yield _uscite_studio(log, prompt=lavoro.prompt, in_corso=True, modo=modo)
+        barra = AV.barra(lavoro.percorso.vista("N43 prepara il lavoro"))
+        yield _uscite_studio("\n\n".join(lavoro.passi), prompt=lavoro.prompt, in_corso=True, modo=modo, barra=barra)
     log = "\n\n".join(lavoro.passi)
     if lavoro.errore:
         log += f"\n\n❌ **Errore:** {lavoro.errore}"
     else:
         log += "\n\n✅ **Fatto.** Salvato in:\n" + "\n".join(f"`{f}`" for f in lavoro.file)
     LAVORI_STUDIO.pop(chiave, None)
-    yield _uscite_studio(log, lavoro.file, lavoro.prompt, modo=modo)
+    barra = "" if lavoro.errore else AV.barra({}, f"✅ Fatto in {AV.tempo(time.time() - inizio)}")
+    yield _uscite_studio(log, lavoro.file, lavoro.prompt, modo=modo, barra=barra)
 
 
 def studio_ferma(request: gr.Request):
@@ -570,16 +601,17 @@ CSS = """
 #chat { flex-grow: 1; }
 #conferma { border: 2px solid #e0a800; border-radius: 10px; padding: 8px; }
 footer { display: none !important; }
-"""
+""" + AV.CSS + STR.CSS
 
-with gr.Blocks(title="Architect N43", fill_height=True) as pagina:
+with gr.Blocks(title=f"{A.NOME} N43", fill_height=True) as pagina:
+    gr.HTML(STR.pannello())        # schede video, CPU e RAM: si vedono da tutte le schede
     with gr.Row(equal_height=True):
-        gr.Markdown("## 🏛️ Architect N43", scale=0, min_width=260)
+        gr.Markdown(f"## 🏛️ {A.NOME} N43", scale=0, min_width=260)
         stato = gr.Markdown(stato_server(), scale=1)
         ricontrolla = gr.Button("🔄 Ricontrolla server", size="sm", scale=0, min_width=160)
 
     with gr.Tab("💬 Chat"):
-        chat = gr.Chatbot(elem_id="chat", show_label=False, height="62vh", buttons=["copy"],
+        chat = gr.Chatbot(elem_id="chat", show_label=False, height="calc(62vh - 90px)", buttons=["copy"],
                           placeholder="**Ciao!** Scrivi una richiesta, trascina qui PDF, Word, Excel o foto, "
                                       "oppure incolla uno screenshot con **Ctrl+V**.\n\n"
                                       "Con ComfyUI acceso puoi anche chiedere:\n"
@@ -594,6 +626,8 @@ with gr.Blocks(title="Architect N43", fill_height=True) as pagina:
                 btn_si = gr.Button("✅ Esegui", variant="primary")
                 btn_no = gr.Button("❌ Annulla", variant="stop")
 
+        barra_chat = gr.HTML(visible=False)
+
         casella = gr.MultimodalTextbox(
             show_label=False, file_count="multiple", sources=["upload"], autofocus=True,
             placeholder="Scrivi qui... (Invio per inviare, Maiusc+Invio per andare a capo)")
@@ -602,9 +636,13 @@ with gr.Blocks(title="Architect N43", fill_height=True) as pagina:
             btn_nuova = gr.Button("🗒️ Nuova conversazione", size="sm")
             btn_ferma = gr.Button("⏹ Ferma", size="sm", interactive=False)
             btn_cartella = gr.Button("📂 Apri cartella di lavoro", size="sm")
-        stile = gr.Radio(list(A.STILI), value=A.STILE_PREDEFINITO, label="Stile delle risposte (temperatura)",
-                         info="Preciso 0.1 · Equilibrato 0.4 · Creativo 0.8 · Automatico: sceglie in base "
-                              "alla domanda (tecnica = Preciso)")
+        with gr.Row():
+            stile = gr.Radio([*A.STILI, A.STILE_MANUALE], value=A.STILE_PREDEFINITO, label="Stile delle risposte",
+                             info="Automatico sceglie in base alla domanda (tecnica = Preciso). "
+                                  "Se muovi lo slider passa a Manuale.")
+            temperatura = gr.Slider(0, A.TEMPERATURA_MAX, value=A.STILI["Equilibrato"], step=0.05,
+                                    label="Temperatura", info="0 = rigoroso e ripetibile · 0.4 = equilibrato · "
+                                                              "0.8 = fantasioso · oltre 1 = imprevedibile")
 
     with gr.Tab("🎬 Studio creativo"):
         gr.Markdown("Scegli cosa vuoi creare e compila i campi **in italiano**: N43 prepara il prompt per "
@@ -650,6 +688,7 @@ with gr.Blocks(title="Architect N43", fill_height=True) as pagina:
                                        info="Usa il prompt qui a destra, anche se lo hai ritoccato tu. "
                                             "Togli la spunta per una scena nuova.")
             with gr.Column(scale=2):
+                s_barra = gr.HTML(visible=False)
                 s_log = gr.Markdown("*Avanzamento: qui vedrai i passi della creazione.*")
                 s_galleria = gr.Gallery(label="Foto", columns=2, height=360, visible=True)
                 s_video = gr.Video(label="Video", visible=False, height=360)
@@ -724,14 +763,17 @@ with gr.Blocks(title="Architect N43", fill_height=True) as pagina:
                             "lingua nel nome (es. `_EN`). Gli altri file vanno in `lavoro\\traduzioni`. "
                             "Nessun file viene mai sovrascritto.*")
 
-    uscite = [chat, casella, pannello_conferma, testo_conferma, btn_ferma]
+    uscite = [chat, casella, pannello_conferma, testo_conferma, btn_ferma, barra_chat]
     casella.submit(invia, casella, uscite)
     btn_si.click(conferma_si, None, uscite)
     btn_no.click(conferma_no, None, uscite)
     btn_ferma.click(ferma, None, uscite)
     btn_nuova.click(nuova_conversazione, None, uscite)
     btn_cartella.click(apri_cartella)
-    stile.change(cambia_stile, stile, None)
+    # .input scatta solo quando e' l'utente a toccare il comando: i due non si rincorrono
+    stile.input(cambia_stile, [stile, temperatura], temperatura, show_progress="hidden", api_name="cambia_stile")
+    temperatura.input(cambia_temperatura, temperatura, stile, show_progress="hidden",
+                      trigger_mode="always_last", api_name="cambia_temperatura")
     ricontrolla.click(stato_server, None, stato)
     pagina.load(stato_server, None, stato)   # a ogni apertura/ricarica della pagina mostra il modello attuale
     m_crea.click(crea_manuale_ui, [m_file, m_titolo, m_sotto, m_azienda, m_autore, m_versione, m_revisione,
@@ -752,13 +794,14 @@ with gr.Blocks(title="Architect N43", fill_height=True) as pagina:
     s_secondi.change(studio_controlla_battuta, [s_battuta, s_secondi, s_modo], s_avviso)
     s_via.click(studio_genera, [s_modo, s_descr, s_battuta, s_lingua, s_secondi, s_formato, s_foto, s_rif,
                                 s_qualita, s_varianti, s_tipo, s_testo, s_voce_canto, s_stessa, s_prompt, s_uso_foto, s_suoni],
-                [s_log, s_galleria, s_video, s_audio, s_prompt, s_via, s_ferma])
+                [s_log, s_galleria, s_video, s_audio, s_prompt, s_via, s_ferma, s_barra], show_progress="hidden")
     s_ferma.click(studio_ferma, None, None)
     s_apri.click(studio_apri_cartella, s_modo, None)
 
 
 if __name__ == "__main__":
-    print(f"\nArchitect N43 - apri http://127.0.0.1:{PORTA} nel browser\n")
+    print(f"\n{A.NOME} N43 - apri http://127.0.0.1:{PORTA} nel browser\n")
     pagina.queue(default_concurrency_limit=4).launch(
         server_name="127.0.0.1", server_port=PORTA, inbrowser=not os.environ.get("N43_NO_BROWSER"),
-        theme=gr.themes.Soft(), css=CSS, footer_links=[], allowed_paths=[A.CARTELLA_LAVORO])
+        theme=gr.themes.Soft(), css=CSS, head=STR.HEAD, app_kwargs={"routes": STR.ROTTE},
+        footer_links=[], allowed_paths=[A.CARTELLA_LAVORO])

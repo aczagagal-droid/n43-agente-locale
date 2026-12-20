@@ -17,6 +17,8 @@ from datetime import datetime
 
 import requests
 
+import avanzamento
+
 COMFY_URL = os.environ.get("N43_COMFY_URL", "http://127.0.0.1:8188").rstrip("/")
 # cartella output di ComfyUI (facoltativa): se indicata, le copie di N43 vengono cancellate dopo il salvataggio in lavoro\
 CARTELLA_OUTPUT_COMFY = os.environ.get("N43_COMFY_OUTPUT", "")
@@ -246,10 +248,23 @@ def _carica_immagine(percorso: str) -> str:
     return f"{d['subfolder']}/{d['name']}" if d.get("subfolder") else d["name"]
 
 
-def _esegui(workflow, tipo, cartella, prefisso, fermato, avanza) -> list:
+def _esegui(workflow, tipo, cartella, prefisso, fermato, avanza, progresso=lambda stato: None) -> list:
     """Manda il workflow, aspetta la fine e scarica i file prodotti. Restituisce i percorsi salvati."""
-    r = requests.post(COMFY_URL + "/prompt", timeout=30,
-                      json={"prompt": workflow, "client_id": uuid.uuid4().hex})
+    cliente, cronometro = uuid.uuid4().hex, avanzamento.Cronometro(workflow, tipo)
+    progresso(None)                      # comincia una generazione
+    in_diretta = cronometro.collega(COMFY_URL, cliente)
+    try:
+        salvati = _esegui_seguendo(workflow, tipo, cartella, prefisso, fermato, avanza, progresso, cliente,
+                                   cronometro, in_diretta)
+    finally:
+        cronometro.chiudi()
+        progresso({})
+    return salvati
+
+
+def _esegui_seguendo(workflow, tipo, cartella, prefisso, fermato, avanza, progresso, cliente, cronometro,
+                     in_diretta) -> list:
+    r = requests.post(COMFY_URL + "/prompt", timeout=30, json={"prompt": workflow, "client_id": cliente})
     if not r.ok:
         try:
             err = r.json()
@@ -257,9 +272,11 @@ def _esegui(workflow, tipo, cartella, prefisso, fermato, avanza) -> list:
         except ValueError:
             dettaglio = r.text
         raise RuntimeError(f"ComfyUI ha rifiutato la richiesta: {dettaglio[:600]}")
-    id_lavoro = r.json()["prompt_id"]
+    id_lavoro = cronometro.id_lavoro = r.json()["prompt_id"]
 
-    inizio, ultimo_avviso, limite = time.time(), 0, TIMEOUT[tipo]
+    inizio, limite = time.time(), TIMEOUT[tipo]
+    if not in_diretta:                   # senza messaggi da ComfyUI resta la stima a tempo
+        cronometro.inizio = inizio
     while True:
         if fermato():
             requests.post(COMFY_URL + "/interrupt", timeout=5)
@@ -273,12 +290,10 @@ def _esegui(workflow, tipo, cartella, prefisso, fermato, avanza) -> list:
             raise RuntimeError(_errore_dalla_storia(voce))
         if stato.get("completed"):
             break
-        trascorsi = int(time.time() - inizio)
-        if trascorsi - ultimo_avviso >= (15 if tipo == "immagine" else 30):
-            ultimo_avviso = trascorsi
-            avanza(f"⏳ {trascorsi // 60} min {trascorsi % 60} s" if trascorsi >= 60 else f"⏳ {trascorsi} s")
+        progresso(cronometro.stato())
         time.sleep(1)
 
+    cronometro.salva()
     file_comfy = []
     for uscita in (voce.get("outputs") or {}).values():
         for elenco in uscita.values():
@@ -327,9 +342,23 @@ def _controlla():
         raise RuntimeError(f"ComfyUI non risponde su {COMFY_URL}: avvialo e riprova.")
 
 
+def stima(tipo, formato="", secondi=5.0, qualita="veloce", misura=None) -> float:
+    """Secondi previsti per una foto, una modifica o un video (per la barra dei lavori in piu' parti)."""
+    alta = (qualita or "").strip().lower().startswith("alt")
+    if tipo == "immagine":
+        wf = _wf_immagine("", *FORMATI_IMMAGINE.get(formato, FORMATI_IMMAGINE["quadrato"]), 0, 1)
+    elif tipo == "modifica":
+        wf = _wf_modifica("", [""], "", 0, alta)
+    else:
+        l, a = misura or FORMATI_VIDEO.get(formato, FORMATI_VIDEO["orizzontale"])
+        wf = _wf_video("", l, a, _fotogrammi(secondi), 0, None, alta)
+    return avanzamento.stima(wf, tipo)
+
+
 # ---------------------------------------------------------------- funzioni usate da N43
 def genera(prompt: str, formato: str = "quadrato", cartella: str = ".", quante: int = 1, seme=None,
-           fermato=lambda: False, avanza=lambda testo: None) -> list:
+           fermato=lambda: False, avanza=lambda testo: None,
+           progresso=lambda stato: None) -> list:
     """Immagini (Z-Image Turbo). Restituisce i percorsi dei PNG salvati."""
     _controlla()
     larghezza, altezza = FORMATI_IMMAGINE.get((formato or "").strip().lower(), FORMATI_IMMAGINE["quadrato"])
@@ -337,17 +366,18 @@ def genera(prompt: str, formato: str = "quadrato", cartella: str = ".", quante: 
     avanza(f"🎨 immagine {larghezza}x{altezza}, {quante} variante/i, seme {seme}"
            " (al primo uso ComfyUI carica il modello: circa 1 minuto)")
     return _esegui(_wf_immagine(prompt, larghezza, altezza, seme, quante), "immagine", cartella, "immagine",
-                   fermato, avanza)
+                   fermato, avanza, progresso)
 
 
 def genera_video(prompt: str, secondi: float = 5, formato: str = "orizzontale", foto_partenza: str = "",
-                 qualita: str = "veloce", cartella: str = ".", seme=None, fermato=lambda: False, avanza=lambda testo: None) -> list:
+                 qualita: str = "veloce", cartella: str = ".", seme=None, fermato=lambda: False, avanza=lambda testo: None,
+           progresso=lambda stato: None) -> list:
     """Video con audio (MiniMax H3 turbo). Con foto_partenza il video parte da quella foto."""
     _controlla()
     larghezza, altezza = FORMATI_VIDEO.get((formato or "").strip().lower(), FORMATI_VIDEO["orizzontale"])
     secondi = max(2.0, min(30.0, float(secondi or 5)))
     fotogrammi, seme = _fotogrammi(secondi), _seme(seme)
-    if "no text" not in prompt.lower():   # riga finale: evita scritte e aspetto finto
+    if not re.search(r"\bno (added )?text\b", prompt.lower()):   # riga finale: evita scritte e aspetto finto
         prompt = (prompt.rstrip() + "\n\nNo text, subtitles, logos or watermarks of any kind, no overly-CG look, "
                   "keep the live-action texture.")
     immagine_comfy = _carica_immagine(foto_partenza) if foto_partenza else None
@@ -356,12 +386,31 @@ def genera_video(prompt: str, secondi: float = 5, formato: str = "orizzontale", 
            + (f", parte dalla foto {os.path.basename(foto_partenza)}" if foto_partenza else "")
            + (" · qualita' alta (20 passaggi): diversi minuti" if alta else " · veloce: circa 1-2 minuti"))
     return _esegui(_wf_video(prompt, larghezza, altezza, fotogrammi, seme, immagine_comfy, alta), "video", cartella,
-                   "video", fermato, avanza)
+                   "video", fermato, avanza, progresso)
+
+
+def continua_video(prompt: str, coda: str, fotogrammi: int, formato: str = "orizzontale", qualita: str = "veloce",
+                   cartella: str = ".", fermato=lambda: False, avanza=lambda testo: None,
+           progresso=lambda stato: None) -> str:
+    """Prosegue un video: coda = clip con i suoi ultimi 22 fotogrammi, che il nuovo video ripete all'inizio
+    (poi si tolgono). Cosi' il movimento continua senza stacchi, meglio che ripartire da un fotogramma solo."""
+    _controlla()
+    larghezza, altezza = FORMATI_VIDEO.get((formato or "").strip().lower(), FORMATI_VIDEO["orizzontale"])
+    alta = (qualita or "").strip().lower().startswith("alt")
+    wf = _wf_video(prompt, larghezza, altezza, fotogrammi, _seme(None), None, alta)
+    wf["30"] = {"class_type": "LoadVideo", "inputs": {"file": _carica_immagine(coda)}}
+    wf["31"] = {"class_type": "GetVideoComponents", "inputs": {"video": ["30", 0]}}
+    wf["32"] = {"class_type": "MiniMaxH3AddGuide",
+                "inputs": {"positive": ["6", 0], "latent": ["6", 1], "vae": ["1", 0], "image": ["31", 0],
+                           "frame_idx": 0}}
+    wf["10"]["inputs"]["conditioning"] = ["32", 0]
+    return _esegui(wf, "video", cartella, "continuazione", fermato, avanza, progresso)[0]
 
 
 def genera_musica(stile: str, testo: str = "", secondi: float = 60, cartella: str = ".", seme=None,
                   mia_voce: bool = False, tono: int = 0,
-                  fermato=lambda: False, avanza=lambda testo: None) -> list:
+                  fermato=lambda: False, avanza=lambda testo: None,
+           progresso=lambda stato: None) -> list:
     """Brano MP3 (MiniMax Music 3). testo vuoto = strumentale.
     mia_voce=True: salva anche una versione cantata con la voce dell'utente (RVC); tono = semitoni."""
     _controlla()
@@ -378,7 +427,7 @@ def genera_musica(stile: str, testo: str = "", secondi: float = 60, cartella: st
            + (f", poi con la TUA voce (tono {tono:+d})" if mia_voce else "")
            + f", seme {seme} · richiede qualche minuto")
     return _esegui(_wf_musica(stile, testo.strip() or "[Instrumental]", secondi, seme, mia_voce, tono), "musica",
-                   cartella, "musica", fermato, avanza)
+                   cartella, "musica", fermato, avanza, progresso)
 
 
 def _modelli_presenti(cartella: str) -> list:
@@ -389,7 +438,8 @@ def _modelli_presenti(cartella: str) -> list:
 
 
 def modifica_foto(istruzione: str, foto: str, riferimenti=(), qualita: str = "veloce", cartella: str = ".",
-                  seme=None, fermato=lambda: False, avanza=lambda testo: None) -> list:
+                  seme=None, fermato=lambda: False, avanza=lambda testo: None,
+           progresso=lambda stato: None) -> list:
     """Modifica una foto seguendo un'istruzione (Qwen-Image-Edit 2511). riferimenti: fino a 2 foto in piu'."""
     _controlla()
     m = MODIFICA
@@ -410,4 +460,4 @@ def modifica_foto(istruzione: str, foto: str, riferimenti=(), qualita: str = "ve
            + (" · qualita' alta (40 passaggi): diversi minuti" if alta else " · veloce (4 passaggi)")
            + " · al primo uso ComfyUI carica il modello (20 GB): qualche minuto")
     return _esegui(_wf_modifica(istruzione, nomi, clip, seme, alta), "modifica", cartella, "modifica",
-                   fermato, avanza)
+                   fermato, avanza, progresso)

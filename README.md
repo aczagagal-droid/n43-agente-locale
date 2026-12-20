@@ -37,7 +37,12 @@ legenda e avvisi, e reimpaginati. I Word mantengono la formattazione.
 - **🎬 Studio creativo** (facoltativo, con ComfyUI): foto, modifica di foto, video anche parlati e musica.
 - **🖐️ Modalità ibrida** (facoltativa): il modello locale ragiona e pianifica, Claude Code modifica i file ed
   esegue i comandi. In questo caso i dati usati passano da Anthropic.
-- **Stile delle risposte** regolabile e memoria delle conversazioni.
+- **🎛️ Strumenti analogici** in cima alla pagina: memoria di ogni scheda video NVIDIA, carico della CPU e RAM.
+- **⏳ Barra di avanzamento** con il tempo rimanente per foto, video e musica. È una stima: migliora dopo le
+  prime generazioni.
+- **Stile delle risposte** regolabile, anche con la temperatura scelta a mano, e memoria delle conversazioni.
+
+![N43 con gli strumenti in cima alla pagina](immagini/strumenti.png)
 
 ## ⚠️ Sicurezza: leggi prima di usarlo
 N43 agisce sul tuo PC con i tuoi permessi.
@@ -66,6 +71,8 @@ N43 agisce sul tuo PC con i tuoi permessi.
 2. Esegui `installa.bat`: crea la cartella `venv` e installa le dipendenze. Se hai più versioni di
    Python puoi indicarne una: `installa.bat "C:\Program Files\Python310\python.exe"`.
 
+Se aggiorni una versione precedente, esegui di nuovo `installa.bat`: servono due librerie in più.
+
 ## Uso
 1. Avvia `llama-server` sulla porta 8080. `avvia_llama.bat` è un esempio: aprilo con il Blocco note e
    scrivi i tuoi percorsi.
@@ -88,7 +95,7 @@ i tuoi sono diversi, cambiali all'inizio di `comfy.py`.
 | Musica (MiniMax Music 3) | `minimax_music3_dit_fp16`, `minimax_music3_text_encoder_pruned_int8_convrot`, `minimax_music3_dav` |
 
 Sono tutti file `.safetensors`. Servono molta memoria video e molto spazio su disco. Per mescolare i
-suoni d'ambiente nei video parlati serve anche `ffmpeg` nel PATH.
+suoni d'ambiente nei video parlati, e per i video più lunghi della battuta, serve anche `ffmpeg` nel PATH.
 
 Non usare foto o voci di altre persone senza il loro consenso.
 

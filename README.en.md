@@ -41,7 +41,12 @@ translated, including contents, legend and warnings, and laid out again. Word fi
   without speech, and music.
 - **🖐️ Hybrid mode** (optional): the local model thinks and plans, Claude Code edits files and runs commands.
   In this case the data involved goes through Anthropic.
-- Adjustable **answer style** and conversation memory.
+- **🎛️ Analogue meters** at the top of the page: memory of each NVIDIA graphics card, CPU load and RAM.
+- **⏳ Progress bar** with the time left for photos, videos and music. It is an estimate: it improves after the
+  first few runs.
+- Adjustable **answer style**, including a manual temperature setting, and conversation memory.
+
+![N43 with the meters at the top of the page](immagini/strumenti.png)
 
 ## ⚠️ Security: read before using
 N43 acts on your PC with your permissions.
@@ -69,6 +74,8 @@ N43 acts on your PC with your permissions.
 2. Run `installa.bat`: it creates the `venv` folder and installs the dependencies. If you have several
    Python versions you can choose one: `installa.bat "C:\Program Files\Python310\python.exe"`.
 
+If you are updating an earlier version, run `installa.bat` again: two more libraries are needed.
+
 ## Usage
 1. Start `llama-server` on port 8080. `avvia_llama.bat` is an example: open it in Notepad and set your
    own paths.
@@ -91,7 +98,7 @@ yours differ, change them at the top of `comfy.py`.
 | Music (MiniMax Music 3) | `minimax_music3_dit_fp16`, `minimax_music3_text_encoder_pruned_int8_convrot`, `minimax_music3_dav` |
 
 All of them are `.safetensors` files. They need a lot of video memory and disk space. Mixing ambient
-sounds into videos with speech also needs `ffmpeg` in PATH.
+sounds into videos with speech, and making videos longer than the spoken line, also needs `ffmpeg` in PATH.
 
 Do not use other people's photos or voices without their consent.
 
